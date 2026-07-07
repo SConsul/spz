@@ -195,18 +195,23 @@ pub fn read_bytes(bytes: &[u8]) -> Gaussians {
 }
 
 pub fn decode_positions(bytes: &[u8], count: usize, fixed_scale: f32) -> Vec<Vec3> {
+    let mut out = vec![Vec3::ZERO; count];
+    decode_positions_into(bytes, &mut out, fixed_scale);
+    out
+}
+
+pub fn decode_positions_into(bytes: &[u8], dst: &mut [Vec3], fixed_scale: f32) {
     use rayon::prelude::*;
-    assert_eq!(bytes.len(), count * 9);
-    bytes
-        .par_chunks_exact(9)
-        .map(|c| {
-            Vec3::new(
+    assert_eq!(bytes.len(), dst.len() * 9);
+    dst.par_iter_mut()
+        .zip(bytes.par_chunks_exact(9))
+        .for_each(|(out, c)| {
+            *out = Vec3::new(
                 decode_i24(&c[0..3]) as f32 * fixed_scale,
                 decode_i24(&c[3..6]) as f32 * fixed_scale,
                 decode_i24(&c[6..9]) as f32 * fixed_scale,
-            )
-        })
-        .collect()
+            );
+        });
 }
 
 /// Sign-extend a little-endian 24-bit two's-complement integer to i32.
@@ -219,12 +224,17 @@ fn decode_i24(b: &[u8]) -> i32 {
 }
 
 pub fn decode_alphas(bytes: &[u8], count: usize) -> Vec<f32> {
+    let mut out = vec![0f32; count];
+    decode_alphas_into(bytes, &mut out);
+    out
+}
+
+pub fn decode_alphas_into(bytes: &[u8], dst: &mut [f32]) {
     use rayon::prelude::*;
-    assert_eq!(bytes.len(), count);
-    bytes
-        .par_iter()
-        .map(|b| inv_sigmoid(*b as f32 / 255.0))
-        .collect()
+    assert_eq!(bytes.len(), dst.len());
+    dst.par_iter_mut()
+        .zip(bytes.par_iter())
+        .for_each(|(out, b)| *out = inv_sigmoid(*b as f32 / 255.0));
 }
 
 fn inv_sigmoid(x: f32) -> f32 {
@@ -233,42 +243,57 @@ fn inv_sigmoid(x: f32) -> f32 {
 }
 
 pub fn decode_colors(bytes: &[u8], count: usize) -> Vec<Vec3> {
+    let mut out = vec![Vec3::ZERO; count];
+    decode_colors_into(bytes, &mut out);
+    out
+}
+
+pub fn decode_colors_into(bytes: &[u8], dst: &mut [Vec3]) {
     use rayon::prelude::*;
-    assert_eq!(bytes.len(), count * 3);
-    bytes
-        .par_chunks_exact(3)
-        .map(|c| {
-            Vec3::new(
+    assert_eq!(bytes.len(), dst.len() * 3);
+    dst.par_iter_mut()
+        .zip(bytes.par_chunks_exact(3))
+        .for_each(|(out, c)| {
+            *out = Vec3::new(
                 (c[0] as f32 / 255.0 - 0.5) / COLOR_SCALE,
                 (c[1] as f32 / 255.0 - 0.5) / COLOR_SCALE,
                 (c[2] as f32 / 255.0 - 0.5) / COLOR_SCALE,
-            )
-        })
-        .collect()
+            );
+        });
 }
 
 pub fn decode_scales(bytes: &[u8], count: usize) -> Vec<Vec3> {
+    let mut out = vec![Vec3::ZERO; count];
+    decode_scales_into(bytes, &mut out);
+    out
+}
+
+pub fn decode_scales_into(bytes: &[u8], dst: &mut [Vec3]) {
     use rayon::prelude::*;
-    assert_eq!(bytes.len(), count * 3);
-    bytes
-        .par_chunks_exact(3)
-        .map(|c| {
-            Vec3::new(
+    assert_eq!(bytes.len(), dst.len() * 3);
+    dst.par_iter_mut()
+        .zip(bytes.par_chunks_exact(3))
+        .for_each(|(out, c)| {
+            *out = Vec3::new(
                 c[0] as f32 / 16.0 - 10.0,
                 c[1] as f32 / 16.0 - 10.0,
                 c[2] as f32 / 16.0 - 10.0,
-            )
-        })
-        .collect()
+            );
+        });
 }
 
 pub fn decode_rotations(bytes: &[u8], count: usize) -> Vec<[f32; 4]> {
+    let mut out = vec![[0f32; 4]; count];
+    decode_rotations_into(bytes, &mut out);
+    out
+}
+
+pub fn decode_rotations_into(bytes: &[u8], dst: &mut [[f32; 4]]) {
     use rayon::prelude::*;
-    assert_eq!(bytes.len(), count * 4);
-    bytes
-        .par_chunks_exact(4)
-        .map(decode_smallest_three)
-        .collect()
+    assert_eq!(bytes.len(), dst.len() * 4);
+    dst.par_iter_mut()
+        .zip(bytes.par_chunks_exact(4))
+        .for_each(|(out, b)| *out = decode_smallest_three(b));
 }
 
 /// Unpack `[2-bit largest_idx | three 10-bit signed magnitudes]` from a
@@ -304,20 +329,40 @@ fn decode_smallest_three(b: &[u8]) -> [f32; 4] {
 }
 
 pub fn decode_sh(bytes: &[u8], count: usize, rest_per: usize) -> Vec<f32> {
-    use rayon::prelude::*;
     assert_eq!(bytes.len(), count * rest_per);
-    bytes
-        .par_iter()
-        .map(|b| (*b as f32 - 128.0) / 128.0)
-        .collect()
+    let mut out = vec![0f32; count * rest_per];
+    decode_sh_into(bytes, &mut out);
+    out
+}
+
+pub fn decode_sh_into(bytes: &[u8], dst: &mut [f32]) {
+    use rayon::prelude::*;
+    assert_eq!(bytes.len(), dst.len());
+    dst.par_iter_mut()
+        .zip(bytes.par_iter())
+        .for_each(|(out, b)| *out = dequant_sh(*b));
+}
+
+/// Dequantize one SH-rest byte: `sh = (value − 128) / 128`, the inverse of
+/// [`encode_sh`]'s per-coefficient quantization. Shared so the PQ codebook
+/// path (pspz) reconstructs coefficients through the same formula.
+#[inline]
+pub fn dequant_sh(b: u8) -> f32 {
+    (b as f32 - 128.0) / 128.0
 }
 
 pub fn decode_rotations_compact(bytes: &[u8], count: usize) -> Vec<[f32; 4]> {
+    let mut out = vec![[0f32; 4]; count];
+    decode_rotations_compact_into(bytes, &mut out);
+    out
+}
+
+pub fn decode_rotations_compact_into(bytes: &[u8], dst: &mut [[f32; 4]]) {
     use rayon::prelude::*;
-    assert_eq!(bytes.len(), count * 4);
-    bytes
-        .par_chunks_exact(4)
-        .map(|b| {
+    assert_eq!(bytes.len(), dst.len() * 4);
+    dst.par_iter_mut()
+        .zip(bytes.par_chunks_exact(4))
+        .for_each(|(out, b)| {
             let largest_idx = b[0] as usize;
             let scale = 1.0 / std::f32::consts::SQRT_2 / 127.0;
             let c0 = b[1] as i8 as f32 * scale;
@@ -325,10 +370,9 @@ pub fn decode_rotations_compact(bytes: &[u8], count: usize) -> Vec<[f32; 4]> {
             let c2 = b[3] as i8 as f32 * scale;
             let sum_sq = (c0 * c0 + c1 * c1 + c2 * c2).min(1.0);
             let largest = (1.0 - sum_sq).sqrt();
-            let mut q = [0.0f32; 4];
             let three = [c0, c1, c2];
             let mut j = 0usize;
-            for (i, slot) in q.iter_mut().enumerate() {
+            for (i, slot) in out.iter_mut().enumerate() {
                 if i == largest_idx {
                     *slot = largest;
                 } else {
@@ -336,9 +380,7 @@ pub fn decode_rotations_compact(bytes: &[u8], count: usize) -> Vec<[f32; 4]> {
                     j += 1;
                 }
             }
-            q
-        })
-        .collect()
+        });
 }
 
 pub fn encode_positions(positions: &[Vec3], fixed_scale: f32) -> Vec<u8> {

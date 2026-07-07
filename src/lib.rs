@@ -14,8 +14,10 @@ pub use codec::{
     COLOR_SCALE, FRACTIONAL_BITS, HEADER_BYTES, MAGIC, NUM_STREAMS, NgspHeader,
     SH_SPARSIFY_THRESHOLD, STREAM_IDX_ALPHAS, STREAM_IDX_COLORS, STREAM_IDX_POSITIONS,
     STREAM_IDX_ROTATIONS, STREAM_IDX_SCALES, STREAM_IDX_SH, TocEntry, VERSION, byte_shuffle,
-    byte_unshuffle, decode_alphas, decode_colors, decode_positions, decode_rotations,
-    decode_rotations_compact, decode_scales, decode_sh, decompress, encode_alphas, encode_colors,
+    byte_unshuffle, decode_alphas, decode_alphas_into, decode_colors, decode_colors_into,
+    decode_positions, decode_positions_into, decode_rotations, decode_rotations_compact,
+    decode_rotations_compact_into, decode_rotations_into, decode_scales, decode_scales_into,
+    decode_sh, decode_sh_into, decompress, dequant_sh, encode_alphas, encode_colors,
     encode_positions, encode_scales, encode_sh, parse_header, parse_toc, read_bytes, sparsify_sh,
 };
 #[cfg(not(target_arch = "wasm32"))]
