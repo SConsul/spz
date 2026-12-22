@@ -1,7 +1,8 @@
 [workspace]
 
 [package]
-authors = ["Sarthak <sarthak@maticrobots.com>"]
+authors = ["Sarthak Consul <sarthakconsul@gmail.com>"]
+description = "Encoder and streaming decoder for the SPZ v4 gaussian splat format"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 name = "spz4"
@@ -16,7 +17,7 @@ new_without_default = "allow"
 [dependencies]
 bitflags = "2"
 bytemuck = { version = "1.18", features = ["derive"] }
-gaussamer-types = { git = "ssh://git@github.com/SConsul/gaussamer.git", version = "0.1.0" }
+gaussamer-types = "0.1.0"
 glam = { version = "0.29", features = ["bytemuck"] }
 rayon = "1.10"
 
