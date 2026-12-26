@@ -215,7 +215,7 @@ pub fn decode_positions_into(bytes: &[u8], dst: &mut [Vec3], fixed_scale: f32) {
 }
 
 /// Sign-extend a little-endian 24-bit two's-complement integer to i32.
-fn decode_i24(b: &[u8]) -> i32 {
+const fn decode_i24(b: &[u8]) -> i32 {
     let mut v = (b[0] as i32) | ((b[1] as i32) << 8) | ((b[2] as i32) << 16);
     if v & 0x800000 != 0 {
         v |= -0x1000000_i32;
